@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>LanBench</AssemblyName>
+    <ApplicationIcon>../../assets/jdt.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>embedded</DebugType>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <RuntimeFrameworkVersion>10.0.15</RuntimeFrameworkVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../LanBench.Core/LanBench.Core.csproj" />
+    <EmbeddedResource Include="../../assets/jdt.ico" LogicalName="LanBench.jdt.ico" />
+    <EmbeddedResource Include="../../licenses/*.txt" LogicalName="LanBench.Licenses.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

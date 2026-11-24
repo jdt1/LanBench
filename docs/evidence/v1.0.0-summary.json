@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "executableSha256": "9DF0F9982BC2068E7A2DA060871D53C5A7EEDA7080964562651245A49B3D8E29",
+  "tests": 11,
+  "receiverBytes": 18712500,
+  "confirmedBytes": 18600000,
+  "ui": {
+    "passed": true,
+    "receivedBytes": 990000,
+    "sentBytes": 1200000,
+    "plottedSamples": 11,
+    "iconPresent": true,
+    "note": "GUI controls and engine on the same host; no physical LAN throughput claim"
+  },
+  "physicalLan": "Not tested by this script",
+  "firewallElevation": "Not tested by this script"
+}

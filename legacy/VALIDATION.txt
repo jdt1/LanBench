@@ -1,0 +1,37 @@
+Checked on jim-desktop, 2026-11-23:
+
+PASS: release ZIP SHA256 matches the GitHub release asset digest.
+PASS: bundled executable reports iperf 3.22.1 and POSIX thread support.
+PASS: all three PowerShell scripts parse in Windows PowerShell 5.1 and
+      PowerShell 7; Ethernet address selection works in both shells.
+PASS: desktop destination route uses the physical Ethernet interface.
+PASS: local loopback upload, reverse and simultaneous bidirectional TCP
+      tests, 8 streams, 2 measured seconds plus 1 second warm-up each.
+      All three completed successfully; server error log was empty.
+PASS: continuous full-duplex -t 0 remained active in a 17-second loopback
+      check, then was explicitly stopped by the validation harness.
+PASS: the actual Windows PowerShell client survived an unreachable server
+      and started its second connection attempt automatically.
+PASS: standalone CMD /check executes in Windows PowerShell 5.1, validates
+      its embedded ZIP, extracts the executable/DLL, runs iperf --version,
+      and detects the connected Ethernet adapter without companion files.
+PASS: EncodedCommand startup check works with spaces and an apostrophe in
+      the launcher path. This check does not exercise the UAC interaction.
+
+The original launcher's nested quoting also passed a local reproduction;
+the precise reason it disappears on the laptop has not been observed.
+The replacement eliminates companion-file dependencies, uses EncodedCommand
+for elevation, keeps the elevated shell open, and saves startup error logs.
+
+Default updated to continuous full-duplex traffic, until Ctrl+C. The original
+60-second three-phase suite is now optional (-Mode All -Seconds 60).
+The laptop's TCP 5201 was unreachable during diagnosis; this is an initial
+connection failure, independent of the configured traffic duration.
+
+Loopback validates executable/options only, NOT physical Ethernet throughput.
+The laptop server, elevation launcher and firewall cleanup still require a
+run on jim-laptop. No laptop-to-desktop performance result has been measured.
+No persistent firewall rule, installation or running server was left here.
+
+Raw development smoke-test logs are on the desktop in:
+C:\Users\jimdt\temp\ethernet-throughput-validation

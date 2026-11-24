@@ -1,0 +1,63 @@
+[CmdletBinding()]
+param([string]$Executable = (Join-Path (Split-Path $PSScriptRoot) 'artifacts\win-x64\LanBench.exe'))
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path $PSScriptRoot
+$testDir = Join-Path $repo ('artifacts\verify-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $testDir -Force | Out-Null
+$isolated = Join-Path $testDir 'LanBench.exe'
+Copy-Item -LiteralPath $Executable -Destination $isolated
+$processes = [Collections.Generic.List[Diagnostics.Process]]::new()
+function Run-LanBench([string]$Arguments) {
+    $process = Start-Process -FilePath $isolated -ArgumentList $Arguments -WindowStyle Hidden -PassThru
+    $null = $process.Handle
+    $processes.Add($process)
+    return $process
+}
+function Finish([Diagnostics.Process]$Process, [int]$Timeout = 45000) {
+    if (-not $Process.WaitForExit($Timeout)) { throw "Process $($Process.Id) timed out" }
+    if ($Process.ExitCode -ne 0) { throw "Process $($Process.Id) exited $($Process.ExitCode)" }
+}
+$oldRoot = $env:DOTNET_ROOT
+$oldLookup = $env:DOTNET_MULTILEVEL_LOOKUP
+try {
+    $env:DOTNET_ROOT = Join-Path $testDir 'no-installed-runtime'
+    $env:DOTNET_MULTILEVEL_LOOKUP = '0'
+    $self = Run-LanBench "--self-test `"$testDir\self-test.json`""
+    Finish $self
+    $tests = Get-Content "$testDir\self-test.json" -Raw | ConvertFrom-Json
+    if (@($tests | Where-Object { -not $_.Passed }).Count) { throw ($tests | Where-Object { -not $_.Passed } | ConvertTo-Json -Depth 5) }
+    "PASS: $($tests.Count) packaged self-tests with runtime lookup disabled."
+    $licenseExport = Run-LanBench "--licenses `"$testDir\licenses`""
+    Finish $licenseExport
+    if (@(Get-ChildItem "$testDir\licenses" -Filter *.txt).Count -ne 4) { throw 'Embedded third-party notices missing' }
+
+    $receiver = Run-LanBench "--receive --bind 127.0.0.1 --port 45972 --echo-port 45973 --duration 12 --report `"$testDir\receiver.json`""
+    Start-Sleep -Seconds 1
+    $sender = Run-LanBench "--send 127.0.0.1 --bind 127.0.0.1 --port 45974 --echo-port 45975 --peer-port 45972 --rate 30 --streams 4 --duration 5 --report `"$testDir\sender.json`""
+    Finish $sender
+    Finish $receiver
+    $rx = Get-Content "$testDir\receiver.json" -Raw | ConvertFrom-Json
+    $tx = Get-Content "$testDir\sender.json" -Raw | ConvertFrom-Json
+    if (-not $rx.success -or -not $tx.success -or $rx.snapshot.ReceivedBytes -lt 12000000 -or $tx.snapshot.ConfirmedBytes -lt 10000000) { throw 'Independent-process transfer did not deliver expected payload' }
+    if (@($tx.peers | Where-Object Port -eq 45972).Count -eq 0) { throw 'Independent-process discovery failed' }
+    "PASS: independent EXEs transferred $($rx.snapshot.ReceivedBytes) bytes, confirmed delivery and discovered their peer."
+
+    $ui = Run-LanBench "--ui-smoke `"$testDir\ui-smoke.json`""
+    Finish $ui
+    $uiResult = Get-Content "$testDir\ui-smoke.json" -Raw | ConvertFrom-Json
+    if (-not $uiResult.passed) { throw ($uiResult | ConvertTo-Json -Depth 5) }
+    'PASS: native GUI start/stop, send/receive controls, chart samples and icon.'
+    $preview = Run-LanBench "--render-preview `"$testDir\preview.png`""
+    Finish $preview
+    if (-not (Test-Path "$testDir\preview.png")) { throw 'Missing preview render' }
+    Add-Type -AssemblyName System.Drawing
+    $icon = [Drawing.Icon]::ExtractAssociatedIcon($isolated)
+    if ($null -eq $icon -or $icon.Width -lt 16) { throw 'Executable icon resource missing' }
+    $icon.Dispose()
+    [pscustomobject]@{ passed = $true; executableSha256 = (Get-FileHash $isolated -Algorithm SHA256).Hash; tests = $tests.Count; receiverBytes = $rx.snapshot.ReceivedBytes; confirmedBytes = $tx.snapshot.ConfirmedBytes; ui = $uiResult; physicalLan = 'Not tested by this script'; firewallElevation = 'Not tested by this script' } | ConvertTo-Json -Depth 5 | Set-Content "$testDir\summary.json"
+    "Verification evidence: $testDir"
+} finally {
+    $env:DOTNET_ROOT = $oldRoot
+    $env:DOTNET_MULTILEVEL_LOOKUP = $oldLookup
+    foreach ($process in $processes) { if (-not $process.HasExited) { Stop-Process -Id $process.Id -ErrorAction SilentlyContinue }; $process.Dispose() }
+}

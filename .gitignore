@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+artifacts/
+.vs/
+*.user
+legacy/results/
+legacy/bin/
+legacy/*.zip
+legacy/START-ON-JIM-LAPTOP.cmd
+legacy/SHA256SUMS.txt
+*.log
