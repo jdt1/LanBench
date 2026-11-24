@@ -9,7 +9,8 @@ public static class Defaults
     public const int DataPort = 45872;
     public const int DiscoveryPort = 45871;
     public const int EchoPort = 45873;
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
+    public const int Protocol = 2;
 }
 
 public sealed record AdapterInfo(string Name, IPAddress Address, IPAddress Mask, long Speed, bool Wired)
@@ -26,8 +27,10 @@ public sealed record Peer(string Id, string Name, string Address, int Port, int 
 {
     public override string ToString() => $"{Name} · {Address}";
 }
-public sealed record TransferHello(string Magic, int Version, Guid Session, string Name, int Stream, int Streams);
+public sealed record TransferHello(string Magic, int Version, Guid Session, string Name, int Stream, int Streams,
+    string Operation = "push", int ReturnPort = 0, double RateMbps = 0, int DurationSeconds = 0);
+public sealed record PullHeartbeat(double RateMbps);
 public sealed record TransferReply(bool Accepted, string Message);
 public sealed record TransferSnapshot(long SentBytes, long ReceivedBytes, long ConfirmedBytes, int Connections, string RemoteName);
 public sealed record PingSample(DateTime TimeUtc, double? Milliseconds, string Method);
-public sealed record MetricSample(DateTime TimeUtc, double SentMbps, double ReceivedMbps, double ConfirmedMbps, double? PingMs, double LossPercent, double CpuPercent);
+public sealed record MetricSample(DateTime TimeUtc, double SentMbps, double ReceivedMbps, double ConfirmedMbps, double? PingMs, double LossPercent, double CpuPercent, string PeerEndpoint = "");

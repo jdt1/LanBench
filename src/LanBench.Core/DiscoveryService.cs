@@ -47,7 +47,7 @@ public sealed class DiscoveryService : IAsyncDisposable
         try
         {
             var data = JsonSerializer.Deserialize<Announcement>(bytes);
-            if (data is null || data.Kind != "lanbench.hello" || data.Protocol != 1 || string.IsNullOrEmpty(data.Id) || data.Id == ownId || data.Id.Length > 64 || string.IsNullOrWhiteSpace(data.Name) || data.Name.Length > 128 || data.Port is < 1024 or > 65535 || data.EchoPort is < 1024 or > 65535) return null;
+            if (data is null || data.Kind != "lanbench.hello" || data.Protocol != Defaults.Protocol || string.IsNullOrEmpty(data.Id) || data.Id == ownId || data.Id.Length > 64 || string.IsNullOrWhiteSpace(data.Name) || data.Name.Length > 128 || data.Port is < 1024 or > 65535 || data.EchoPort is < 1024 or > 65535) return null;
             return new Peer(data.Id, data.Name, source.Address.ToString(), data.Port, data.EchoPort, data.Receiving, data.Busy, data.LinkSpeed, DateTime.UtcNow);
         }
         catch (JsonException) { return null; }

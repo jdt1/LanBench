@@ -1,38 +1,28 @@
 # Validation record
 
-## Version 1.0.0 — 2026-11-24
+## Version 1.1.0 — 2026-11-24
 
-Built on Windows x64 with .NET SDK 10.0.303. The portable executable includes the .NET 10.0.15 runtime. The distributed artifact is a single `LanBench.exe`; the publish directory contains no companion DLL, PDB or runtime folder.
+Built on Windows x64 with .NET SDK 10.0.303 and bundled .NET runtime 10.0.15. The publish directory contains only `LanBench.exe`, with no companion runtime, DLL or PDB.
 
-Local final executable SHA-256: `9df0f9982bc2068e7a2da060871d53c5a7eeda7080964562651245a49b3d8e29`.
+Tested release SHA-256: `803f5171513e80c9c18f1634876af4720b50ade09dada49870028f5235bb887c`.
 
 ### Automated evidence
 
-All **11** core tests passed when run inside a copied portable EXE with `DOTNET_ROOT` pointing to a nonexistent directory and multilevel runtime lookup disabled:
+All **16 core tests** passed inside a copied portable EXE with external runtime lookup disabled. They cover bounded handshakes; discovery validation; loss/P95/jitter; paused receiver rejection; multi-stream aggregate caps and delivery feedback; continuous cancellation/restart; echo and diagnostic ICMP; 100 ms scheduling; real multicast discovery; simultaneous sending/receiving; receiver interruption; Pull direction/cap; live Pull cap changes and disconnect cancellation; remote pause; all-peer latency; and independence from unresponsive peers.
 
-1. Reject oversized handshakes before payload allocation.
-2. Validate discovery packets and derive peer IP from their datagram source.
-3. Count failed pings and compute P95/jitter/loss correctly.
-4. Reject traffic when the receiver has not opted in.
-5. Share a 20 Mb/s target across four streams and receive delivery feedback.
-6. Cancel a continuous sender and successfully restart receiving.
-7. Exchange app-echo and ICMP latency probes on loopback.
-8. Schedule latency probes near 10 Hz (15 responses in 1.6 seconds).
-9. Discover two live instances through real UDP multicast sockets.
-10. Send and receive simultaneously with independent rate limits.
-11. Fault the sender promptly and release its session when the receiver stops.
+The all-peer test creates three echo endpoints and three independent monitoring fleets. All six directed paths collected 16–17 responses in 1.7 seconds. A separate silent-peer test retained the healthy peer's cadence while recording 800 ms probe timeouts. This validates the fixed 100 ms scheduling design, not hard real-time timing under every load.
 
-The packaged verification also launched **two independent EXE processes**. A four-stream, five-second, 30 Mb/s test delivered 18,712,500 payload bytes to the receiver. Receiver-confirmed counters and discovery both passed. This was a same-host loopback test.
+Independent EXE processes verified Push and Pull over loopback. A four-stream, five-second, 30 Mb/s Push delivered **18,675,000 bytes**, with **18,562,500 bytes** receiver-confirmed. A three-second, 16 Mb/s Pull delivered **5,980,000 bytes** in the reverse direction. Discovery and automatic peer latency also passed; the sender recorded 44 echo replies without selecting a peer in a UI.
 
-The native GUI smoke check initialized real services, used its receive and send controls, transferred payload in both roles, stopped both, accumulated chart samples and verified a nonempty application icon. The released EXE's icon resource was extracted successfully. Embedded runtime license notices were exported from the standalone EXE. The rendered interface was visually inspected; the README screenshot is explicitly labeled as simulated layout data.
+The native GUI smoke test exercised automatic availability, incoming Push, locally initiated Push and Pull, Stop / pause, Resume availability, counters, chart sampling and the application icon. Embedded runtime license export and the executable icon were verified. The final rendered interface was visually inspected. The README screenshot uses explicitly labeled simulated data.
 
-Evidence: [packaged summary](evidence/v1.0.0-summary.json), [individual tests](evidence/v1.0.0-self-tests.json), and the reproducible [verification script](../tools/verify-release.ps1). Windows CI runs the same build and verification procedure on repository pushes.
+Evidence: [packaged summary](evidence/v1.1.0-summary.json), [individual tests](evidence/v1.1.0-self-tests.json), [reproducible verification](../tools/verify-release.ps1) and [Windows CI](https://github.com/jdt1/LanBench/actions/workflows/build.yml). Earlier issued evidence remains under its original version identifier.
 
 ### Boundaries
 
-- Physical Ethernet throughput between this PC and jim-laptop has **not** been measured with this release.
-- Actual UAC interaction and Windows Firewall rule effectiveness on the laptop remain unverified. Local source/COM wiring is not proof of a remote policy change.
-- Automatic discovery was verified across local instances and separate EXE processes, not across every switch, VLAN, VPN, Wi-Fi isolation policy or firewall profile.
-- No ARM64 release, unsigned-app reputation acceptance, 24-hour soak, 10/25/100 Gb/s qualification or every Windows version is claimed.
-- The UI's bandwidth cap is an aggregate application-payload target, not an exact per-packet or Ethernet-wire rate guarantee.
-- Native GUI controls and engine behavior passed programmatic same-host checks. No remote laptop installation is asserted.
+- Physical Ethernet throughput between this PC and jim-laptop has **not** been measured with this release, and no laptop deployment is asserted.
+- Actual UAC interaction and remote Windows Firewall policy effectiveness remain unverified.
+- Discovery is verified across local instances and independent EXEs, not every VLAN, switch, Wi-Fi isolation policy or firewall profile.
+- No ARM64 release, 24-hour soak, high-speed-NIC qualification, or every Windows/DPI configuration is claimed.
+- 10 Hz is a fixed 100 ms schedule; Windows timer/scheduler jitter remains possible. UDP RTT includes application scheduling at both ends.
+- Bandwidth caps control aggregate payload pacing, not exact per-packet Ethernet wire rate.

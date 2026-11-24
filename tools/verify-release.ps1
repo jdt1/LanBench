@@ -35,18 +35,23 @@ try {
     Start-Sleep -Seconds 1
     $sender = Run-LanBench "--send 127.0.0.1 --bind 127.0.0.1 --port 45974 --echo-port 45975 --peer-port 45972 --rate 30 --streams 4 --duration 5 --report `"$testDir\sender.json`""
     Finish $sender
+    $puller = Run-LanBench "--pull 127.0.0.1 --bind 127.0.0.1 --port 45976 --echo-port 45977 --peer-port 45972 --rate 16 --streams 4 --duration 3 --report `"$testDir\puller.json`""
+    Finish $puller
     Finish $receiver
     $rx = Get-Content "$testDir\receiver.json" -Raw | ConvertFrom-Json
     $tx = Get-Content "$testDir\sender.json" -Raw | ConvertFrom-Json
+    $pull = Get-Content "$testDir\puller.json" -Raw | ConvertFrom-Json
     if (-not $rx.success -or -not $tx.success -or $rx.snapshot.ReceivedBytes -lt 12000000 -or $tx.snapshot.ConfirmedBytes -lt 10000000) { throw 'Independent-process transfer did not deliver expected payload' }
     if (@($tx.peers | Where-Object Port -eq 45972).Count -eq 0) { throw 'Independent-process discovery failed' }
+    if (-not $pull.success -or $pull.snapshot.ReceivedBytes -lt 4000000 -or $pull.snapshot.SentBytes -ne 0 -or $rx.snapshot.ConfirmedBytes -lt 4000000) { throw 'Independent-process pull direction or delivery failed' }
+    if (@($tx.peerLatency | Where-Object probes -ge 20).Count -eq 0) { throw 'Independent-process automatic peer latency failed' }
     "PASS: independent EXEs transferred $($rx.snapshot.ReceivedBytes) bytes, confirmed delivery and discovered their peer."
 
     $ui = Run-LanBench "--ui-smoke `"$testDir\ui-smoke.json`""
     Finish $ui
     $uiResult = Get-Content "$testDir\ui-smoke.json" -Raw | ConvertFrom-Json
     if (-not $uiResult.passed) { throw ($uiResult | ConvertTo-Json -Depth 5) }
-    'PASS: native GUI start/stop, send/receive controls, chart samples and icon.'
+    'PASS: native GUI Push/Pull, pause/resume, chart samples and icon.'
     $preview = Run-LanBench "--render-preview `"$testDir\preview.png`""
     Finish $preview
     if (-not (Test-Path "$testDir\preview.png")) { throw 'Missing preview render' }
@@ -54,7 +59,7 @@ try {
     $icon = [Drawing.Icon]::ExtractAssociatedIcon($isolated)
     if ($null -eq $icon -or $icon.Width -lt 16) { throw 'Executable icon resource missing' }
     $icon.Dispose()
-    [pscustomobject]@{ passed = $true; executableSha256 = (Get-FileHash $isolated -Algorithm SHA256).Hash; tests = $tests.Count; receiverBytes = $rx.snapshot.ReceivedBytes; confirmedBytes = $tx.snapshot.ConfirmedBytes; ui = $uiResult; physicalLan = 'Not tested by this script'; firewallElevation = 'Not tested by this script' } | ConvertTo-Json -Depth 5 | Set-Content "$testDir\summary.json"
+    [pscustomobject]@{ passed = $true; executableSha256 = (Get-FileHash $isolated -Algorithm SHA256).Hash; tests = $tests.Count; receiverBytes = $rx.snapshot.ReceivedBytes; confirmedBytes = $tx.snapshot.ConfirmedBytes; pullReceivedBytes = $pull.snapshot.ReceivedBytes; peerLatency = $tx.peerLatency; ui = $uiResult; physicalLan = 'Not tested by this script'; firewallElevation = 'Not tested by this script' } | ConvertTo-Json -Depth 5 | Set-Content "$testDir\summary.json"
     "Verification evidence: $testDir"
 } finally {
     $env:DOTNET_ROOT = $oldRoot

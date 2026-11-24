@@ -18,7 +18,7 @@ internal static class Program
                 WriteReport(Value(args, "--self-test") ?? "LanBench-self-test.json", results);
                 return results.All(r => r.Passed) ? 0 : 1;
             }
-            if (args.Contains("--receive") || args.Contains("--send")) return RunHeadlessAsync(args).GetAwaiter().GetResult();
+            if (args.Contains("--receive") || args.Contains("--send") || args.Contains("--pull")) return RunHeadlessAsync(args).GetAwaiter().GetResult();
             ApplicationConfiguration.Initialize();
             if (args.Contains("--firewall-enable")) return Firewall.Configure(false);
             if (args.Contains("--firewall-remove")) return Firewall.Configure(true);
@@ -59,27 +59,47 @@ internal static class Program
         int seconds = int.Parse(Value(args, "--duration") ?? "0");
         int streams = int.Parse(Value(args, "--streams") ?? "8");
         double rate = double.Parse(Value(args, "--rate") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
-        string? target = Value(args, "--send");
+        bool pull = args.Contains("--pull");
+        string? target = Value(args, pull ? "--pull" : "--send");
         string path = Value(args, "--report") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LanBench", "headless-report.json");
         var id = Guid.NewGuid().ToString("N");
         await using var node = new TransferNode(bind, port); node.Start();
         await using var echo = new EchoService(bind, echoPort);
-        node.SetReceiving(args.Contains("--receive"));
+        node.SetReceiving(true);
         var adapter = AdapterInfo.Enumerate().FirstOrDefault(a => a.Address.Equals(bind)) ?? new AdapterInfo("Loopback", bind, IPAddress.Parse("255.0.0.0"), 0, false);
-        await using var discovery = args.Contains("--no-discovery") ? null : new DiscoveryService(adapter, () => new("lanbench.hello", 1, id, Environment.MachineName, node.Port, echo.Port, node.Receiving, node.Busy, adapter.Speed));
+        await using var discovery = args.Contains("--no-discovery") ? null : new DiscoveryService(adapter, () => new("lanbench.hello", Defaults.Protocol, id, Environment.MachineName, node.Port, echo.Port, node.Receiving, node.Busy || node.Sending, adapter.Speed));
         using var stop = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
+        await using var latency = new PeerLatency(bind);
+        var monitoring = Task.Run(async () =>
+        {
+            try
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    await latency.UpdateAsync(discovery?.Peers ?? []);
+                    await Task.Delay(500, stop.Token);
+                }
+            }
+            catch (OperationCanceledException) { }
+        });
         DateTime started = DateTime.UtcNow;
+        try
+        {
         if (target is not null)
         {
             int peerPort = int.Parse(Value(args, "--peer-port") ?? Defaults.DataPort.ToString());
-            await node.SendAsync(IPAddress.Parse(target), peerPort, streams, new() { Mbps = rate }, seconds > 0 ? TimeSpan.FromSeconds(seconds) : null, stop.Token);
+            if (pull) await node.PullAsync(IPAddress.Parse(target), peerPort, streams, new() { Mbps = rate }, seconds > 0 ? TimeSpan.FromSeconds(seconds) : null, stop.Token);
+            else await node.SendAsync(IPAddress.Parse(target), peerPort, streams, new() { Mbps = rate }, seconds > 0 ? TimeSpan.FromSeconds(seconds) : null, stop.Token);
         }
         else
         {
             try { await Task.Delay(seconds > 0 ? seconds * 1000 : Timeout.Infinite, stop.Token); } catch (OperationCanceledException) { }
         }
-        WriteReport(path, new { success = true, version = Defaults.Version, startedUtc = started, endedUtc = DateTime.UtcNow, bind = bind.ToString(), port = node.Port, snapshot = node.Snapshot(), peers = discovery?.Peers ?? [] });
+        }
+        finally { stop.Cancel(); await monitoring; }
+        var peerLatency = (discovery?.Peers ?? []).Select(peer => { var stats = latency.Snapshot(PeerLatency.Key(peer)); return new { peer.Name, peer.Address, probes = stats.Count, lossPercent = stats.Loss, latestMs = stats.Latest }; }).ToArray();
+        WriteReport(path, new { peerLatency, success = true, version = Defaults.Version, startedUtc = started, endedUtc = DateTime.UtcNow, bind = bind.ToString(), port = node.Port, snapshot = node.Snapshot(), peers = discovery?.Peers ?? [] });
         return 0;
     }
     internal static void WriteReport<T>(string path, T value)
@@ -91,7 +111,7 @@ internal static class Program
     {
         string path = Value(args, "--report") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LanBench", "last-error.json");
         try { WriteReport(path, new { success = false, version = Defaults.Version, error = ex.ToString() }); } catch { }
-        if (!args.Contains("--self-test") && !args.Contains("--receive") && !args.Contains("--send") && !args.Contains("--render-preview") && !args.Contains("--ui-smoke"))
+        if (!args.Contains("--self-test") && !args.Contains("--receive") && !args.Contains("--send") && !args.Contains("--pull") && !args.Contains("--render-preview") && !args.Contains("--ui-smoke"))
             MessageBox.Show($"{ex.Message}\n\nDetails: {path}", "LanBench", MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 }

@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="../LanBench.Core/LanBench.Core.csproj" />
     <EmbeddedResource Include="../../assets/jdt.ico" LogicalName="LanBench.jdt.ico" />
+    <EmbeddedResource Include="../../assets/jdt-logo.png" LogicalName="LanBench.logo.png" />
     <EmbeddedResource Include="../../licenses/*.txt" LogicalName="LanBench.Licenses.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

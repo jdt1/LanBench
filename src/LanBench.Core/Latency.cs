@@ -29,7 +29,7 @@ public sealed class EchoService : IAsyncDisposable
             {
                 var packet = await udp.ReceiveAsync(stop.Token);
                 if (clock.ElapsedMilliseconds >= 1000) { clock.Restart(); replies = 0; }
-                if (packet.Buffer.Length == 16 && packet.Buffer.AsSpan(0, 8).SequenceEqual("LBNPING1"u8) && replies++ < 1000)
+                if (packet.Buffer.Length == 16 && packet.Buffer.AsSpan(0, 8).SequenceEqual("LBNPING1"u8) && replies++ < 4096)
                     await udp.SendAsync(packet.Buffer, packet.RemoteEndPoint, stop.Token);
             }
         }
@@ -42,6 +42,7 @@ public sealed class EchoService : IAsyncDisposable
 
 public sealed class LatencyMonitor : IAsyncDisposable
 {
+    public const int IntervalMilliseconds = 100;
     private readonly CancellationTokenSource stop = new();
     private readonly ConcurrentDictionary<int, Task> probes = new();
     private readonly Task loop;
@@ -83,13 +84,15 @@ public sealed class LatencyMonitor : IAsyncDisposable
     }
     private async Task RunAsync()
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(IntervalMilliseconds));
         int id = 0;
         try
         {
             while (await timer.WaitForNextTickAsync(stop.Token))
             {
-                if (probes.Count >= 10) continue;
+                // Bound work during scheduler stalls, but count a missed probe as
+                // loss instead of silently reducing the configured sample rate.
+                if (probes.Count >= 16) { Sample?.Invoke(new(DateTime.UtcNow, null, icmp ? "ICMP" : "App echo")); continue; }
                 int key = ++id;
                 var task = Task.Run(async () =>
                 {

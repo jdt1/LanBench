@@ -1,37 +1,41 @@
 # Architecture and protocol
 
-The native Windows Forms app references a platform-neutral .NET core library. There are no third-party NuGet dependencies. Charts use GDI+ drawing in a double-buffered native control. Network operations run asynchronously; the UI samples transfer counters every 250 ms and receives latency updates independently.
+Native Windows Forms references a platform-neutral .NET core library. There are no third-party NuGet dependencies. Charts use native text rendering and double-buffered GDI+ lines; network operations are asynchronous. Throughput counters are sampled by the UI every 250 ms.
 
-```mermaid
-flowchart LR
-  A[Windows UI] --> B[TransferNode]
-  A --> C[DiscoveryService]
-  A --> D[LatencyMonitor]
-  B <-->|TCP 45872: payload and byte feedback| E[Peer TransferNode]
-  C <-->|UDP 45871: multicast and broadcast| F[Peer discovery]
-  D <-->|ICMP or UDP 45873| G[Windows ping or peer echo]
-```
+## Discovery and availability
 
-## Discovery
+Selected IPv4 interfaces announce JSON every 1.5 seconds to `239.255.77.71:45871` (TTL 1) and directed subnet broadcast. `Kind=lanbench.hello`, protocol **2**, instance ID, name, TCP/echo ports, availability, activity and link speed are included. The source IP comes from the datagram, not JSON. Self, malformed, incompatible and over-2048-byte packets are ignored. At most 256 peers are retained; visible peers expire after eight seconds.
 
-Each selected IPv4 interface emits a JSON announcement every 1.5 seconds to `239.255.77.71:45871` with multicast TTL 1 and its directed subnet broadcast. Announcements include `Kind=lanbench.hello`, protocol version 1, an instance GUID, machine name, TCP/echo ports, receiver state and negotiated link speed. The peer address is taken from the datagram source, not a claimed JSON address. Self, malformed, incompatible and over-2048-byte packets are ignored. The cache is limited to 256 peers and displayed peers expire after eight seconds.
+The core receiver defaults to disabled. The GUI explicitly enables availability when opened; the window displays this state. Pause cancels incoming streams, remote-requested senders and the UI's own outgoing test/retries. Discovery and echo remain active. One outgoing and one incoming session can coexist. The GUI permits a local Push while receiving for two-way load.
 
-## TCP transfer
+## Push protocol
 
-Each parallel stream uses a separate bound TCP socket with Nagle disabled. It begins with a 4-byte little-endian JSON length (1–2048), then a `TransferHello` containing `Magic=LanBench`, version 1, session GUID, sender name, stream index and stream count. A length-prefixed JSON reply accepts or rejects the stream. Handshakes have a four-second deadline. A receiver caps pending/active clients at 64 and valid streams per sender at 32; session identity includes source address, session GUID, expected stream count and unique stream index.
+Each stream uses a bound TCP socket with Nagle disabled on port 45872. A 4-byte little-endian JSON length (1–2048) precedes `TransferHello`: magic `LanBench`, version 2, operation `push`, session GUID, name, stream index and count. A framed `TransferReply` accepts/rejects it. Handshakes have a four-second deadline; at most 64 pending/active inbound clients and 32 streams per session are admitted. Session identity includes source IP, GUID, expected stream count and unique stream index.
 
-After acceptance, the sender writes generated random payload bytes. A shared scheduler reserves byte transmission time across every sending stream. Zero Mbps disables the limiter; a positive target controls aggregate payload bytes per second. Buffers are pooled. The receiver reads into pooled buffers and increments atomic counters. Every 250 ms it returns an 8-byte little-endian cumulative received-byte counter on the reverse half of the stream. Sender feedback readers aggregate deltas. There is no disk payload, remote command execution, file-path protocol or compression.
+Accepted streams carry generated random payload. A shared rate scheduler reserves transmission time across all streams. Zero Mbps is uncapped. Buffers are pooled; counters are atomic. Every 250 ms the receiver returns an 8-byte little-endian cumulative byte counter over the reverse half of that TCP stream. Sender feedback readers sum deltas. Five seconds without feedback or ten seconds without incoming payload ends a stream.
 
-TCP provides reliable delivery, but the payload is not an integrity test with per-block checksums. Bytes accepted by the sender socket and bytes received by the peer are deliberately distinct counters. Feedback is sampled and may omit the final sub-250 ms tail when stopped.
+TCP provides reliable delivery, but this is not a per-block integrity test. Socket-written and receiver-confirmed bytes are separate; the final feedback tail may be omitted on stop. There are no file paths, shell commands, disk payloads or compression.
 
-Receive permission is explicit. Disabling it cancels active receive streams. One incoming sender session is admitted at a time, while an outgoing session may run concurrently. Cancellation closes sockets and releases session bookkeeping. Five seconds without sender-side feedback or ten seconds without incoming payload ends that stream. The UI handles continuous-run reconnects; finite runs do not retry indefinitely.
+## Pull protocol
 
-## Latency
+A Pull initiator first enables its receiver, then opens a control connection to the peer's same TCP port. Its `TransferHello` uses operation `pull`, the local receiving port, desired streams, aggregate Mbps and duration (0 = continuous). The peer validates bounds, availability and outgoing-sender state before replying.
 
-The UDP echo service accepts only 16-byte packets prefixed with `LBNPING1` and echoes them without amplification. A global 1000-reply/s ceiling bounds responses. Probes include an unpredictable nonce and validate the returned bytes. A dedicated monitor schedules probes at 100 ms intervals, limits concurrency to ten and applies an 800 ms deadline. The alternative ICMP implementation uses `System.Net.NetworkInformation.Ping`.
+The peer starts its normal Push sender back to the control connection's **source IP** and requested receiving port. There is no request field for a third-party destination IP. The return listener must speak LanBench to accept payload. The initiator receives and plots bytes; the remote sender owns socket-sent and receiver-confirmed counters.
 
-## Portability and firewall
+The control connection remains open. The initiator sends framed `PullHeartbeat` messages every 500 ms, carrying the current cap. The peer applies changed caps without resetting an unchanged scheduler. EOF, invalid control data, a three-second heartbeat timeout, pause or node shutdown cancels the remote sender. Completion or failure returns a final framed `TransferReply`. Timed tests stop without reconnect; continuous retry policy belongs to the initiating UI.
 
-The app publishes self-contained with `PublishSingleFile` and `IncludeNativeLibrariesForSelfExtract`. Core runtime native components are extracted by .NET at runtime; the distributed artifact is one EXE. No PowerShell, shell command or iperf subprocess participates in measurements. The only elevation path is an explicit firewall setup action invoking the same EXE with `runas`, then Windows Firewall COM APIs. Rules are scoped to LocalSubnet, with program paths for TCP/UDP.
+Version 1.0.0 is intentionally incompatible. Use matching versions on all devices.
 
-See [deployment](../DEPLOYMENT.md), [validation](VALIDATION.md) and [user guide](USER-GUIDE.md).
+## Continuous peer latency
+
+`PeerLatency` owns one `LatencyMonitor` per distinct discovered address/echo-port pair, including manual targets. UI selection only chooses a view; it does not control scheduling. Each entry keeps statistics and a bounded 1250-sample history. Updates add new peers, retain unchanged monitors and dispose departed ones. Headless mode runs the same fleet monitor.
+
+Each monitor uses an immutable 100 ms periodic timer and an 800 ms probe deadline. A stalled peer does not delay probes to another. Pending work is bounded at 16 per peer; overload counts as a failed probe instead of silently skipping it. Windows scheduling is not hard real time. Histories are sorted by probe start time for graphing even if completions arrive out of order.
+
+UDP echo port 45873 accepts only 16-byte packets prefixed `LBNPING1`, with a random nonce checked by the requester. Replies have equal length. A 4096-reply/s ceiling accommodates the 256-peer discovery limit at 10 Hz. RTT includes application and OS scheduling on both ends. An ICMP probe helper remains only for core diagnostics; the GUI always uses UDP echo.
+
+## Packaging and firewall
+
+The EXE is self-contained with `PublishSingleFile` and `IncludeNativeLibrariesForSelfExtract`. Native runtime components unpack into .NET's bundle cache; one EXE is distributed. No PowerShell or iperf subprocess participates in tests. Explicit firewall setup invokes this same EXE with `runas` and uses Windows Firewall COM APIs. Rules are LocalSubnet scoped, with program paths on TCP/UDP.
+
+See [deployment](../DEPLOYMENT.md), [validation](VALIDATION.md) and [manual](USER-GUIDE.md).
