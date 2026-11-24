@@ -13,10 +13,10 @@
 | Persistent state | Optional Windows Firewall rules; runtime bundle cache; fatal error report under `%LOCALAPPDATA%\LanBench`; user-selected CSV exports |
 | Hosted URLs/servers/secrets | Not applicable; no hosting, credentials or telemetry service |
 | Update | Stop tests and close the app, replace the EXE on every peer with the same release asset, then reopen; reapply LAN access if its path changes |
-| Rollback | Close the app and run the previous release EXE on all peers; protocol 2 requires matching versions; no database migration |
+| Rollback | Close the app and run the previous release EXE on all peers; use matching protocol versions; no database migration |
 | Build | `tools/build.ps1`; output `artifacts/win-x64/LanBench.exe` |
 | Verification | `tools/verify-release.ps1`; read [validation](docs/VALIDATION.md) for evidence and limits |
 | Release | [Release procedure](docs/RELEASING.md); version shown in title and file metadata |
-| Verification date | 2026-11-24: local packaged EXE, independent-process transfer/discovery and GUI smoke checks |
+| Verification date | 2026-11-24: 1.1.1 packaged EXE, 500 Mb/s Push/Pull checks, discovery/latency and isolated GUI smoke checks |
 
 No installation on jim-laptop is asserted. A source push, release upload and local loopback validation do not establish two-device Ethernet performance or successful firewall elevation on another host.

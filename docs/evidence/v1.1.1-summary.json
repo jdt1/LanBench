@@ -1,0 +1,40 @@
+{
+  "passed": true,
+  "executableSha256": "0087034CC6318CD96CD5F549BA4D35477FF1DD3BDF2F37DDE19372917C34E03C",
+  "tests": 19,
+  "targetMbps": 500,
+  "pushMbps": 498.4156060041249,
+  "pullMbps": 495.38873752379317,
+  "receiverBytes": 312934400,
+  "confirmedBytes": 311951360,
+  "pullReceivedBytes": 187629568,
+  "peerLatency": [
+    {
+      "Name": "JIM-DESKTOP",
+      "Address": "127.0.0.1",
+      "probes": 39,
+      "lossPercent": 0,
+      "latestMs": 0.8263
+    },
+    {
+      "Name": "JIM-DESKTOP",
+      "Address": "192.168.2.100",
+      "probes": 39,
+      "lossPercent": 100,
+      "latestMs": null
+    }
+  ],
+  "ui": {
+    "passed": true,
+    "push": true,
+    "pull": true,
+    "pauseAndResume": true,
+    "receivedBytes": 2230000,
+    "sentBytes": 1240000,
+    "plottedSamples": 16,
+    "iconPresent": true,
+    "note": "GUI controls and engine on the same host; no physical LAN throughput claim"
+  },
+  "physicalLan": "Not tested by this script",
+  "firewallElevation": "Not tested by this script"
+}

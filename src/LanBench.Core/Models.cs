@@ -9,7 +9,7 @@ public static class Defaults
     public const int DataPort = 45872;
     public const int DiscoveryPort = 45871;
     public const int EchoPort = 45873;
-    public const string Version = "1.1.0";
+    public const string Version = "1.1.1";
     public const int Protocol = 2;
 }
 

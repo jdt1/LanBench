@@ -24,7 +24,7 @@ internal static class Program
             if (args.Contains("--firewall-remove")) return Firewall.Configure(true);
             string? preview = Value(args, "--render-preview");
             string? uiSmoke = Value(args, "--ui-smoke");
-            using var form = new MainForm(preview is not null);
+            using var form = new MainForm(preview is not null, uiSmoke is not null);
             if (preview is not null || uiSmoke is not null)
             {
                 form.StartPosition = FormStartPosition.Manual; form.Location = new Point(-30000, -30000); form.ShowInTaskbar = false;

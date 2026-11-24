@@ -1,28 +1,36 @@
 # Validation record
 
-## Version 1.1.0 — 2026-11-24
+## Version 1.1.1 — 2026-11-24
 
-Built on Windows x64 with .NET SDK 10.0.303 and bundled .NET runtime 10.0.15. The publish directory contains only `LanBench.exe`, with no companion runtime, DLL or PDB.
+Built on Windows x64 with .NET SDK 10.0.303 and bundled runtime 10.0.15. The publish directory contains only `LanBench.exe`.
 
-Tested release SHA-256: `803f5171513e80c9c18f1634876af4720b50ade09dada49870028f5235bb887c`.
+Tested EXE SHA-256: `0087034cc6318cd96cd5f549ba4d35477ff1dd3bdf2f37dde19372917c34e03c`.
 
-### Automated evidence
+### Reproduction and correction
 
-All **16 core tests** passed inside a copied portable EXE with external runtime lookup disabled. They cover bounded handshakes; discovery validation; loss/P95/jitter; paused receiver rejection; multi-stream aggregate caps and delivery feedback; continuous cancellation/restart; echo and diagnostic ICMP; 100 ms scheduling; real multicast discovery; simultaneous sending/receiving; receiver interruption; Pull direction/cap; live Pull cap changes and disconnect cancellation; remote pause; all-peer latency; and independence from unresponsive peers.
+The released 1.1.0 EXE reproduced **302.7 Mb/s** socket-sent throughput at a 500 Mb/s cap with eight streams in a five-second loopback test. Its pacing scheduler reset overdue deadlines to the current time, discarding timer-wakeup credit. A deterministic 15.625 ms timer-quantum regression failed on that code (67.11 Mb/s for a simulated single stream).
 
-The all-peer test creates three echo endpoints and three independent monitoring fleets. All six directed paths collected 16–17 responses in 1.7 seconds. A separate silent-peer test retained the healthy peer's cadence while recording 800 ms probe timeouts. This validates the fixed 100 ms scheduling design, not hard real-time timing under every load.
+The corrected scheduler retains at most 50 ms of credit. That same regression now achieves about 499 Mb/s. Additional checks bound catch-up after 100 seconds idle, reset the schedule on a cap change and verify cancellation in uncapped mode. Actual TCP tests cover one stream at 500 Mb/s and eight streams at 100, 500 and 900 Mb/s.
 
-Independent EXE processes verified Push and Pull over loopback. A four-stream, five-second, 30 Mb/s Push delivered **18,675,000 bytes**, with **18,562,500 bytes** receiver-confirmed. A three-second, 16 Mb/s Pull delivered **5,980,000 bytes** in the reverse direction. Discovery and automatic peer latency also passed; the sender recorded 44 echo replies without selecting a peer in a UI.
+### Packaged results
 
-The native GUI smoke test exercised automatic availability, incoming Push, locally initiated Push and Pull, Stop / pause, Resume availability, counters, chart sampling and the application icon. Embedded runtime license export and the executable icon were verified. The final rendered interface was visually inspected. The README screenshot uses explicitly labeled simulated data.
+All **19 core tests** passed inside an isolated copy of the portable EXE with external runtime lookup disabled. The suite includes the pacing regressions plus protocol bounds, discovery, statistics, pause/restart, aggregate limits, delivery feedback, continuous cancellation, simultaneous send/receive, Pull cap changes, remote stop and all-peer 10 Hz latency.
 
-Evidence: [packaged summary](evidence/v1.1.0-summary.json), [individual tests](evidence/v1.1.0-self-tests.json), [reproducible verification](../tools/verify-release.ps1) and [Windows CI](https://github.com/jdt1/LanBench/actions/workflows/build.yml). Earlier issued evidence remains under its original version identifier.
+Independent EXEs measured receiver payload at a **500 Mb/s** target:
+
+| Direction | Streams | Duration | Received rate | Payload bytes |
+|---|---:|---:|---:|---:|
+| Push | 8 | 5 s | 498.42 Mb/s | 312,934,400 |
+| Pull | 8 | 3 s | 495.39 Mb/s | 187,629,568 |
+
+The verification script enforces 475–525 Mb/s for both directions. Discovery, automatic peer latency, embedded licenses and executable icon checks passed. Native GUI smoke exercised availability, Push, Pull, pause/resume and chart samples using isolated loopback/ephemeral ports alongside an existing app. The README preview uses simulated data; the product layout is unchanged in this patch.
+
+Evidence: [old-build reproduction](evidence/v1.1.1-baseline.json), [packaged summary](evidence/v1.1.1-summary.json), [individual tests](evidence/v1.1.1-self-tests.json), [verification script](../tools/verify-release.ps1) and [Windows CI](https://github.com/jdt1/LanBench/actions/workflows/build.yml). Earlier issued evidence retains its original version identifiers.
 
 ### Boundaries
 
-- Physical Ethernet throughput between this PC and jim-laptop has **not** been measured with this release, and no laptop deployment is asserted.
-- Actual UAC interaction and remote Windows Firewall policy effectiveness remain unverified.
-- Discovery is verified across local instances and independent EXEs, not every VLAN, switch, Wi-Fi isolation policy or firewall profile.
-- No ARM64 release, 24-hour soak, high-speed-NIC qualification, or every Windows/DPI configuration is claimed.
-- 10 Hz is a fixed 100 ms schedule; Windows timer/scheduler jitter remains possible. UDP RTT includes application scheduling at both ends.
-- Bandwidth caps control aggregate payload pacing, not exact per-packet Ethernet wire rate.
+- Updated physical Ethernet throughput to jim-laptop has **not** been measured. No replacement of either running desktop or laptop app is asserted.
+- Remote firewall/UAC effectiveness, every Windows/DPI configuration, 24-hour soak and high-speed NIC qualification remain unverified.
+- The limiter controls long-term aggregate payload rate. Catch-up may produce short bursts; TCP, CPU, link capacity and OS scheduling can still limit achieved throughput.
+- Fixed 10 Hz latency means a 100 ms schedule, with Windows scheduling jitter possible. UDP RTT includes application processing at both ends.
+- This patch retains protocol 2. Upgrade both devices so whichever acts as sender uses the corrected limiter.

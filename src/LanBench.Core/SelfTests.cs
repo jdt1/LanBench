@@ -19,6 +19,54 @@ public static class SelfTests
         }
         static void Require(bool ok, string detail) { if (!ok) throw new Exception(detail); }
 
+        await Test("High-rate pacing tolerates coarse Windows timer wakeups", async () =>
+        {
+            double now = 0;
+            const double quantum = .015625;
+            var cap = new RateLimiter(() => now, (delay, token) =>
+            {
+                token.ThrowIfCancellationRequested();
+                now = Math.Ceiling((now + delay.TotalSeconds) / quantum) * quantum;
+                return Task.CompletedTask;
+            }) { Mbps = 500 };
+            long bytes = 0;
+            while (now < 5) { await cap.WaitAsync(65536, default); bytes += 65536; }
+            double actual = bytes * 8 / now / 1e6;
+            Require(actual is > 490 and < 510, $"500 Mb/s cap achieved only {actual:F2} Mb/s with 15.625 ms timer wakeups");
+            return $"500 Mb/s target -> {actual:F2} Mb/s with deterministic 15.625 ms wakeups";
+        });
+        await Test("Pacing bounds idle credit and resets it on a live cap change", async () =>
+        {
+            double now = 0;
+            var cap = new RateLimiter(() => now, (delay, _) => { now += delay.TotalSeconds; return Task.CompletedTask; }) { Mbps = 500 };
+            await cap.WaitAsync(65536, default);
+            now = 100; long bytes = 0;
+            while (now == 100) { await cap.WaitAsync(65536, default); bytes += 65536; }
+            Require(bytes <= 500e6 / 8 * RateLimiter.MaxCatchUpSeconds + 2 * 65536, "Idle time became an unbounded catch-up burst");
+            cap.Mbps = 100; double start = now; long changedBytes = 0;
+            while (now - start < 2) { await cap.WaitAsync(65536, default); changedBytes += 65536; }
+            double actual = changedBytes * 8 / (now - start) / 1e6;
+            Require(actual is > 99 and < 102, $"Live cap reset failed: {actual:F2}");
+            using var stop = new CancellationTokenSource(); stop.Cancel(); cap.Mbps = 0;
+            try { await cap.WaitAsync(65536, stop.Token); throw new Exception("Uncapped canceled wait ignored cancellation"); }
+            catch (OperationCanceledException) { }
+            return $"100 s idle limited to {bytes} bytes including boundary block; changed cap {actual:F2} Mb/s; uncapped cancellation honored";
+        });
+        await Test("TCP caps remain accurate at high rates with one and eight streams", async () =>
+        {
+            var measured = new List<string>();
+            foreach (var (streams, target) in new[] { (1, 500), (8, 100), (8, 500), (8, 900) })
+            {
+                await using var receiver = new TransferNode(IPAddress.Loopback, 0); receiver.Start(); receiver.SetReceiving(true);
+                await using var sender = new TransferNode(IPAddress.Loopback, 0);
+                var watch = Stopwatch.StartNew();
+                await sender.SendAsync(IPAddress.Loopback, receiver.Port, streams, new() { Mbps = target }, TimeSpan.FromSeconds(2), default);
+                double actual = receiver.Snapshot().ReceivedBytes * 8 / watch.Elapsed.TotalSeconds / 1e6;
+                Require(actual > target * .9 && actual < target * 1.1, $"{streams} streams, {target} Mb/s target -> {actual:F2} Mb/s");
+                measured.Add($"{streams} streams: {target} -> {actual:F2} Mb/s");
+            }
+            return string.Join("; ", measured);
+        });
         await Test("Handshake rejects oversized input", async () =>
         {
             byte[] header = new byte[4]; BinaryPrimitives.WriteInt32LittleEndian(header, 9000);

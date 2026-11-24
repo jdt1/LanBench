@@ -2,7 +2,7 @@
 
 ## Portable use
 
-Copy the same `LanBench.exe` release to each Windows x64 computer and double-click it. No installation or external .NET runtime is required. Native runtime components unpack into the standard temporary .NET bundle cache. The release is unsigned. Version 1.1.0 uses protocol 2; update all devices together.
+Copy the same `LanBench.exe` release to each Windows x64 computer and double-click it. No installation or external .NET runtime is required. Native runtime components unpack into the standard temporary .NET bundle cache. The release is unsigned. Version 1.1.1 retains protocol 2. Update both devices so the actual sender uses the fixed limiter in either Push or Pull.
 
 Select the physical Ethernet interface. The displayed IPv4 address is the one used for discovery, UDP echo and TCP. Virtual/VPN adapters may also appear. Reopen the app to refresh the adapter inventory after connecting an adapter.
 
@@ -21,7 +21,7 @@ You can initiate both Push and Pull from one PC. You cannot force a device whose
 
 Select a peer or enter a manual IPv4 address. The manual field overrides the selected row; clear it to use discovery. One incoming sender session and one outgoing sender session can run at once. For full-duplex load, select **Push** on both devices, select each other, and start both. Each side sets its own outgoing cap.
 
-**Maximum available bandwidth** removes the application rate cap. Otherwise the target is decimal megabits per second: 1000 Mb/s is 1 Gb/s. It is shared across all streams. Changing the cap during Push changes the local pacer; during Pull the new cap is sent to the remote pacer within about 500 ms. TCP backpressure, overhead, CPU and OS scheduling can keep throughput below the target. Short samples can burst above it; it is a long-term payload-rate target, not an exact wire-rate guarantee.
+**Maximum available bandwidth** removes the application rate cap. Otherwise the target is decimal megabits per second: 1000 Mb/s is 1 Gb/s. It is shared across all streams. Changing the cap during Push changes the local pacer; during Pull the new cap is sent to the remote pacer within about 500 ms. TCP backpressure, overhead, CPU and OS scheduling can keep throughput below the target. Short samples can burst above it; it is a long-term payload-rate target, not an exact wire-rate guarantee. Up to 50 ms of timing credit compensates for late Windows timer wakeups without accumulating unlimited idle credit.
 
 Eight streams is the default; use one to assess a single flow or up to 32 to exercise a fast link. Payload is generated in memory. No user files are transmitted or written as test data.
 

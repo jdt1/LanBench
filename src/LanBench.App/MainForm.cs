@@ -37,6 +37,7 @@ internal sealed class MainForm : Form
     private readonly List<MetricSample> samples = [];
     private readonly string instanceId = Guid.NewGuid().ToString("N");
     private readonly bool preview;
+    private readonly bool isolatedSmoke;
     private TransferNode? node;
     private EchoService? echo;
     private DiscoveryService? discovery;
@@ -54,9 +55,10 @@ internal sealed class MainForm : Form
     private AdapterInfo? CurrentAdapter => adapters.SelectedItem as AdapterInfo;
     private Peer? SelectedPeer => peers.SelectedItems.Count > 0 ? peers.SelectedItems[0].Tag as Peer : null;
 
-    public MainForm(bool preview = false)
+    public MainForm(bool preview = false, bool isolatedSmoke = false)
     {
         this.preview = preview;
+        this.isolatedSmoke = isolatedSmoke;
         Text = $"LanBench {Defaults.Version} · {Environment.MachineName}";
         Font = Theme.Font(); ForeColor = Theme.Ink; BackColor = Theme.Mist;
         ClientSize = new Size(1480, 1000); MinimumSize = new Size(1100, 720);
@@ -89,7 +91,7 @@ internal sealed class MainForm : Form
             }
             if (preview) { FillPreview(); return; }
             rebuilding = true;
-            adapters.Items.AddRange(AdapterInfo.Enumerate());
+            adapters.Items.AddRange(isolatedSmoke ? [new AdapterInfo("Isolated GUI smoke", IPAddress.Loopback, IPAddress.Parse("255.0.0.0"), 1_000_000_000, true)] : AdapterInfo.Enumerate());
             if (adapters.Items.Count > 0) adapters.SelectedIndex = 0;
             rebuilding = false;
             await RebuildNetworkAsync();
@@ -186,12 +188,15 @@ internal sealed class MainForm : Form
             await StopTestAsync(); await DisposeNetworkAsync();
             var adapter = CurrentAdapter;
             if (adapter is null) { Log("No IPv4 network interface available. Connect Ethernet and restart LanBench."); return; }
-            node = new TransferNode(adapter.Address); node.Status += message => Ui(() => { Log(message); UpdateControls(); }); node.Start(); node.SetReceiving(true);
+            node = new TransferNode(adapter.Address, isolatedSmoke ? 0 : Defaults.DataPort); node.Status += message => Ui(() => { Log(message); UpdateControls(); }); node.Start(); node.SetReceiving(true);
             latency = new PeerLatency(adapter.Address);
             latency.Sample += (peer, sample) => Ui(() => { if (PeerLatency.Key(peer) == monitoredKey) latencyChart.Add(sample.TimeUtc, sample.Milliseconds); });
-            echo = new EchoService(adapter.Address);
-            discovery = new DiscoveryService(adapter, () => new("lanbench.hello", Defaults.Protocol, instanceId, Environment.MachineName, node.Port, echo.Port, node.Receiving, node.Busy || node.Sending, adapter.Speed));
-            discovery.Error += error => Ui(() => Log($"Discovery: {error}"));
+            echo = new EchoService(adapter.Address, isolatedSmoke ? 0 : Defaults.EchoPort);
+            if (!isolatedSmoke)
+            {
+                discovery = new DiscoveryService(adapter, () => new("lanbench.hello", Defaults.Protocol, instanceId, Environment.MachineName, node.Port, echo.Port, node.Receiving, node.Busy || node.Sending, adapter.Speed));
+                discovery.Error += error => Ui(() => Log($"Discovery: {error}"));
+            }
             previous = node.Snapshot();
             Log($"Ready on {adapter.Address} · {adapter.Name}. Click Enable LAN access on each device if discovery or receiving is blocked.");
         }

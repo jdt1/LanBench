@@ -1,9 +1,9 @@
-LanBench 1.1.0 adds real Push and Pull controls, fixed 10 Hz monitoring of all peers, and revised JDT styling.
+LanBench 1.1.0 adds real Push and Pull controls and fixed 10 Hz monitoring of all peers.
 
 - **Push:** this PC sends to the peer. **Pull:** the peer sends here with the cap, streams and duration set in this window; live cap changes are forwarded.
 - Opening the app makes it available. No incoming-tests checkbox. **Stop / pause** ends local traffic and refuses new tests; **Wait for peer → Resume availability** restores it.
 - Every discovered peer is continuously monitored with 10 Hz UDP app echo, including while paused. Selection only changes the chart/cards. Windows scheduling can add jitter.
-- JDT logo, Ink buttons, Panton font roles with Segoe UI fallback, spectrum divider, and a larger dark monospace console with Copy/Clear.
+- More visible console lines with Copy/Clear.
 
 **Update all devices to 1.1.0.** Protocol 2 does not interoperate with 1.0.0. A closed, paused or firewall-blocked peer cannot be forced to participate.
 

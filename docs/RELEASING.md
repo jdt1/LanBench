@@ -9,7 +9,7 @@
 ```powershell
 $exe = 'artifacts\win-x64\LanBench.exe'
 '{0}  LanBench.exe' -f (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content artifacts\SHA256SUMS.txt
-gh release create v1.1.0 $exe artifacts\SHA256SUMS.txt --repo jdt1/LanBench --target main --title 'LanBench 1.1.0' --notes-file docs\release-v1.1.0.md
+gh release create v1.1.1 $exe artifacts\SHA256SUMS.txt --repo jdt1/LanBench --target main --title 'LanBench 1.1.1' --notes-file docs\release-v1.1.1.md
 ```
 
 6. Verify the repository is still private, the release is published, the tag matches the intended commit, and downloaded asset hashes match local artifacts. Never replace an existing version's bytes silently; publish a new version.

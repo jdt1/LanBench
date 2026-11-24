@@ -1,0 +1,8 @@
+{
+  "Version": "1.1.0",
+  "TargetMbps": 500,
+  "Streams": 8,
+  "ActualSentMbps": 302.7009121089163,
+  "ConfirmedBytes": 180551680,
+  "Seconds": 5.0073077
+}

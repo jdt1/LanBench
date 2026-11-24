@@ -24,7 +24,7 @@ The repository and releases are private; sign in with an account that has access
 4. Choose **Push · this PC → peer** to send, or **Pull · peer → this PC** to make that peer send here. Set the sender's target in Mb/s, or leave **Maximum available bandwidth** checked.
 5. Click **Start push** or **Start pull**. Continuous is the default. **Stop / pause** ends local traffic and refuses new tests; **Wait for peer → Resume availability** makes the PC available again.
 
-No click on the other PC is needed once its app is open and available. A paused, closed or firewall-blocked peer cannot be forced to participate. Update every device to **1.1.0**; protocol 2 does not mix with 1.0.0.
+No click on the other PC is needed once its app is open and available. A paused, closed or firewall-blocked peer cannot be forced to participate. Update every device to **1.1.1** for accurate high-rate caps in either direction. It retains protocol 2; it does not mix with 1.0.0.
 
 Peer discovery is local to a network segment. For a routed peer or a network that blocks discovery, use its IPv4 address. Ordinary LAN operation needs no internet connection.
 
