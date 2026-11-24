@@ -59,9 +59,20 @@ public static class SelfTests
             {
                 await using var receiver = new TransferNode(IPAddress.Loopback, 0); receiver.Start(); receiver.SetReceiving(true);
                 await using var sender = new TransferNode(IPAddress.Loopback, 0);
-                var watch = Stopwatch.StartNew();
-                await sender.SendAsync(IPAddress.Loopback, receiver.Port, streams, new() { Mbps = target }, TimeSpan.FromSeconds(2), default);
-                double actual = receiver.Snapshot().ReceivedBytes * 8 / watch.Elapsed.TotalSeconds / 1e6;
+                using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                var sending = sender.SendAsync(IPAddress.Loopback, receiver.Port, streams, new() { Mbps = target }, null, stop.Token);
+                double actual;
+                try
+                {
+                    // Measure steady-state payload rather than charging first-use
+                    // JIT, socket setup and handshake time against a two-second cap.
+                    await Task.Delay(1000);
+                    long before = receiver.Snapshot().ReceivedBytes;
+                    var watch = Stopwatch.StartNew();
+                    await Task.Delay(2000);
+                    actual = (receiver.Snapshot().ReceivedBytes - before) * 8 / watch.Elapsed.TotalSeconds / 1e6;
+                }
+                finally { stop.Cancel(); await sending; }
                 Require(actual > target * .9 && actual < target * 1.1, $"{streams} streams, {target} Mb/s target -> {actual:F2} Mb/s");
                 measured.Add($"{streams} streams: {target} -> {actual:F2} Mb/s");
             }

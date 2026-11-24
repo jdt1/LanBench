@@ -12,7 +12,7 @@
   {
     "Name": "TCP caps remain accurate at high rates with one and eight streams",
     "Passed": true,
-    "Detail": "1 streams: 500 -\u003E 492,15 Mb/s; 8 streams: 100 -\u003E 100,02 Mb/s; 8 streams: 500 -\u003E 500,23 Mb/s; 8 streams: 900 -\u003E 898,55 Mb/s"
+    "Detail": "1 streams: 500 -\u003E 496,31 Mb/s; 8 streams: 100 -\u003E 100,24 Mb/s; 8 streams: 500 -\u003E 499,80 Mb/s; 8 streams: 900 -\u003E 895,93 Mb/s"
   },
   {
     "Name": "Handshake rejects oversized input",
@@ -37,7 +37,7 @@
   {
     "Name": "Parallel aggregate cap and receiver confirmation",
     "Passed": true,
-    "Detail": "Four streams combined 20,04 Mb/s at 20 Mb/s target; receiver feedback present"
+    "Detail": "Four streams combined 20,03 Mb/s at 20 Mb/s target; receiver feedback present"
   },
   {
     "Name": "Continuous sender cancels and receiver can restart",
@@ -47,7 +47,7 @@
   {
     "Name": "App echo and ICMP latency",
     "Passed": true,
-    "Detail": "UDP 2,675 ms, ICMP 4,276 ms (loopback only)"
+    "Detail": "UDP 2,193 ms, ICMP 3,835 ms (loopback only)"
   },
   {
     "Name": "Latency scheduler runs near 10 Hz",
@@ -72,7 +72,7 @@
   {
     "Name": "Pull runs the peer sender with an aggregate cap",
     "Passed": true,
-    "Detail": "Requester received, peer sent and confirmed: 12,00 Mb/s at 12 Mb/s combined cap"
+    "Detail": "Requester received, peer sent and confirmed: 11,98 Mb/s at 12 Mb/s combined cap"
   },
   {
     "Name": "Pull cap changes live and disconnect cancels the peer",
@@ -87,11 +87,11 @@
   {
     "Name": "Every peer measures every other peer at fixed 10 Hz",
     "Passed": true,
-    "Detail": "Three peers, all six directed paths, counts in 1.7s: 17,17,17,17,17,17; stale monitor removed"
+    "Detail": "Three peers, all six directed paths, counts in 1.7s: 16,17,17,17,17,17; stale monitor removed"
   },
   {
     "Name": "Unresponsive peers do not reduce other peers\u0027 probe cadence",
     "Passed": true,
-    "Detail": "Live 20 replies; silent 13 timeouts (800 ms deadline), 100% loss"
+    "Detail": "Live 20 replies; silent 12 timeouts (800 ms deadline), 100% loss"
   }
 ]

@@ -1,20 +1,20 @@
 {
   "passed": true,
-  "executableSha256": "0087034CC6318CD96CD5F549BA4D35477FF1DD3BDF2F37DDE19372917C34E03C",
+  "executableSha256": "8F9C160D085344CA42182778AB9BC1B3DF702912F9F3A6B798BDF59084456EA7",
   "tests": 19,
   "targetMbps": 500,
-  "pushMbps": 498.4156060041249,
-  "pullMbps": 495.38873752379317,
-  "receiverBytes": 312934400,
-  "confirmedBytes": 311951360,
-  "pullReceivedBytes": 187629568,
+  "pushMbps": 498.6070349137055,
+  "pullMbps": 495.4636434740347,
+  "receiverBytes": 313131008,
+  "confirmedBytes": 310181888,
+  "pullReceivedBytes": 188219392,
   "peerLatency": [
     {
       "Name": "JIM-DESKTOP",
       "Address": "127.0.0.1",
-      "probes": 39,
+      "probes": 44,
       "lossPercent": 0,
-      "latestMs": 0.8263
+      "latestMs": 0.9532
     },
     {
       "Name": "JIM-DESKTOP",
@@ -29,7 +29,7 @@
     "push": true,
     "pull": true,
     "pauseAndResume": true,
-    "receivedBytes": 2230000,
+    "receivedBytes": 2220000,
     "sentBytes": 1240000,
     "plottedSamples": 16,
     "iconPresent": true,
